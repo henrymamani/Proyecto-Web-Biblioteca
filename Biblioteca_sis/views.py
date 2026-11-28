@@ -20,8 +20,8 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from catalogo.forms import EtiquetaForm, LibroForm, ResenaForm
-from catalogo.models import Etiqueta, Libro, Resena
+from catalogo.forms import LibroForm, ResenaForm
+from catalogo.models import Libro, Resena
 from prestamos.models import Multa, Notificacion, Prestamo, Reserva
 from prestamos.services import (
     ReglaPrestamoError,
@@ -38,6 +38,43 @@ GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
 class GoogleOAuthError(Exception):
     """Error controlado al validar la identidad devuelta por Google."""
+
+
+class InicioSesionConLimiteIntentosView(auth_views.LoginView):
+    """Limita los intentos fallidos del acceso tradicional por sesión."""
+
+    template_name = 'registration/login.html'
+    MAXIMO_INTENTOS = 3
+    CLAVE_INTENTOS = 'intentos_inicio_sesion'
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['google_oauth_habilitado'] = bool(
+            settings.GOOGLE_OAUTH_CLIENT_ID and settings.GOOGLE_OAUTH_CLIENT_SECRET
+        )
+        return contexto
+
+    def form_valid(self, form):
+        self.request.session.pop(self.CLAVE_INTENTOS, None)
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        intentos = self.request.session.get(self.CLAVE_INTENTOS, 0) + 1
+        if intentos >= self.MAXIMO_INTENTOS:
+            self.request.session.pop(self.CLAVE_INTENTOS, None)
+            messages.error(
+                self.request,
+                'Alcanzaste el máximo de 3 intentos fallidos. Vuelve a intentarlo más tarde.',
+            )
+            return redirect('inicio')
+
+        self.request.session[self.CLAVE_INTENTOS] = intentos
+        restantes = self.MAXIMO_INTENTOS - intentos
+        messages.error(
+            self.request,
+            f'Credenciales incorrectas. Te queda {restantes} intento(s).',
+        )
+        return super().form_invalid(form)
 
 
 def es_administrador(usuario):
@@ -64,8 +101,7 @@ def _filtrar_libros_por_consulta(libros, consulta):
         | Q(isbn__icontains=consulta)
         | Q(editorial__icontains=consulta)
         | Q(descripcion__icontains=consulta)
-        | Q(etiquetas__nombre__icontains=consulta)
-    ).distinct()
+    )
 
 
 def _libros_con_inventario():
@@ -84,11 +120,12 @@ def inicio(request):
         return redirect('panel')
     consulta = request.GET.get('q', '').strip()
     libros = _filtrar_libros_por_consulta(
-        Libro.objects.filter(stock__gte=0).prefetch_related('etiquetas'),
+        Libro.objects.filter(stock__gte=0),
         consulta,
     ).order_by('titulo')
+    libros_inicio = list(libros[:6])
     return render(request, 'inicio.html', {
-        'libros': libros[:6],
+        'libros': libros_inicio,
         'consulta': consulta,
         'total_libros': Libro.objects.count(),
         'total_disponibles': Libro.objects.filter(stock__gt=0).count(),
@@ -97,14 +134,7 @@ def inicio(request):
 
 def ingresar(request):
     """Muestra el acceso tradicional y, si está configurado, el acceso con Google."""
-    return auth_views.LoginView.as_view(
-        template_name='registration/login.html',
-        extra_context={
-            'google_oauth_habilitado': bool(
-                settings.GOOGLE_OAUTH_CLIENT_ID and settings.GOOGLE_OAUTH_CLIENT_SECRET
-            ),
-        },
-    )(request)
+    return InicioSesionConLimiteIntentosView.as_view()(request)
 
 
 def _url_retorno_google(request):
@@ -294,7 +324,6 @@ def panel(request):
             'prestamos_activos': prestamos.filter(estado='activo').count(),
             'prestamos_vencidos': prestamos.filter(estado='vencido').count(),
             'multas_pendientes': Multa.objects.filter(pagada=False).aggregate(total=Sum('monto'))['total'] or 0,
-            'etiquetas': Etiqueta.objects.annotate(total=Count('libros')).order_by('-total', 'nombre')[:5],
             'notificaciones': Notificacion.objects.filter(leida=False).count(),
         })
 
@@ -310,11 +339,6 @@ def panel(request):
 
 def catalogo(request):
     consulta = request.GET.get('q', '').strip()
-    etiquetas_activas = [
-        int(etiqueta_id)
-        for etiqueta_id in request.GET.getlist('etiquetas')
-        if etiqueta_id.isdigit()
-    ]
     orden = request.GET.get('orden', 'titulo')
     ordenes = {
         'titulo': ('titulo', 'autor'),
@@ -326,24 +350,20 @@ def catalogo(request):
         orden = 'titulo'
 
     libros = _filtrar_libros_por_consulta(
-        _libros_con_inventario().prefetch_related('etiquetas'),
+        _libros_con_inventario(),
         consulta,
     )
-    if etiquetas_activas:
-        libros = libros.filter(etiquetas__id__in=etiquetas_activas).distinct()
     libros = libros.order_by(*ordenes[orden])
     return render(request, 'catalogo.html', {
         'libros': libros,
         'consulta': consulta,
-        'etiquetas': Etiqueta.objects.annotate(total=Count('libros')).order_by('nombre'),
-        'etiquetas_activas': etiquetas_activas,
         'orden': orden,
     })
 
 
 def detalle_libro(request, libro_id):
     libro = get_object_or_404(
-        _libros_con_inventario().prefetch_related('etiquetas', 'resenas__usuario'),
+        _libros_con_inventario().prefetch_related('resenas__usuario'),
         pk=libro_id,
     )
     resenas = libro.resenas.select_related('usuario').all()
@@ -413,32 +433,8 @@ def administrar_libros(request, libro_id=None):
     return render(request, 'administrar_libros.html', {
         'form': form,
         'libro_editando': libro,
-        'libros': Libro.objects.prefetch_related('etiquetas').order_by('titulo'),
+        'libros': Libro.objects.order_by('titulo'),
     })
-
-
-@administrador_requerido
-def administrar_etiquetas(request):
-    form = EtiquetaForm(request.POST or None)
-    if request.method == 'POST' and form.is_valid():
-        etiqueta = form.save()
-        messages.success(request, f'La etiqueta {etiqueta.nombre} fue creada.')
-        return redirect('administrar_etiquetas')
-    return render(request, 'administrar_etiquetas.html', {
-        'form': form,
-        'etiquetas': Etiqueta.objects.annotate(total=Count('libros')).order_by('nombre'),
-    })
-
-
-@administrador_requerido
-def eliminar_etiqueta(request, etiqueta_id):
-    if request.method != 'POST':
-        return HttpResponseForbidden('Accion no permitida.')
-    etiqueta = get_object_or_404(Etiqueta, pk=etiqueta_id)
-    nombre = etiqueta.nombre
-    etiqueta.delete()
-    messages.success(request, f'La etiqueta {nombre} fue eliminada.')
-    return redirect('administrar_etiquetas')
 
 
 @administrador_requerido
@@ -647,13 +643,6 @@ def reportes(request):
     for item in prestamos_por_mes:
         item['barra'] = round(item['total'] / max_mensual * 100)
 
-    etiquetas_populares = list(
-        Etiqueta.objects.annotate(total=Count('libros')).filter(total__gt=0).order_by('-total', 'nombre')[:8]
-    )
-    max_etiquetas = max((etiqueta.total for etiqueta in etiquetas_populares), default=1)
-    for etiqueta in etiquetas_populares:
-        etiqueta.barra = round(etiqueta.total / max_etiquetas * 100)
-
     resumen_resenas = Resena.objects.aggregate(
         promedio=Avg('calificacion'),
         total=Count('id'),
@@ -704,7 +693,6 @@ def reportes(request):
         'prestamos_por_mes': prestamos_por_mes,
         'libros_populares': libros_populares,
         'perfiles': perfiles,
-        'etiquetas_populares': etiquetas_populares,
         'promedio_calificacion': resumen_resenas['promedio'],
         'total_resenas': resumen_resenas['total'],
         'distribucion_calificaciones': distribucion_calificaciones,
@@ -728,7 +716,7 @@ def exportar_reporte_prestamos(request):
     escritor.writerow(['Periodo desde', fecha_inicio.strftime('%d/%m/%Y') if fecha_inicio else 'Inicio de registros'])
     escritor.writerow(['Periodo hasta', fecha_fin.strftime('%d/%m/%Y') if fecha_fin else 'Hoy'])
     escritor.writerow([])
-    prestamos = Prestamo.objects.select_related('usuario', 'libro', 'multa').prefetch_related('libro__etiquetas').order_by('-fecha_prestamo')
+    prestamos = Prestamo.objects.select_related('usuario', 'libro', 'multa').order_by('-fecha_prestamo')
     if fecha_inicio:
         prestamos = prestamos.filter(fecha_prestamo__gte=fecha_inicio)
     if fecha_fin:
@@ -744,7 +732,7 @@ def exportar_reporte_prestamos(request):
     escritor.writerow([])
     escritor.writerow(['DETALLE DE PRESTAMOS'])
     escritor.writerow([
-        'Usuario', 'Correo', 'Perfil', 'Código/ISBN', 'Libro', 'Autor', 'Etiquetas',
+        'Usuario', 'Correo', 'Perfil', 'Código/ISBN', 'Libro', 'Autor',
         'Fecha préstamo', 'Fecha límite', 'Fecha devolución', 'Estado', 'Multa pendiente (Bs.)',
     ])
     for prestamo in prestamos:
@@ -757,7 +745,6 @@ def exportar_reporte_prestamos(request):
             prestamo.libro.isbn or 'Sin código',
             prestamo.libro.titulo,
             prestamo.libro.autor,
-            ', '.join(etiqueta.nombre for etiqueta in prestamo.libro.etiquetas.all()) or 'Sin etiquetas',
             prestamo.fecha_prestamo.strftime('%d/%m/%Y'),
             prestamo.fecha_limite.strftime('%d/%m/%Y'),
             prestamo.fecha_devolucion.strftime('%d/%m/%Y') if prestamo.fecha_devolucion else 'Pendiente',

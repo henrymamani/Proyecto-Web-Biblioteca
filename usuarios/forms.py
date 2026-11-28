@@ -8,6 +8,16 @@ class RegistroEstudianteForm(UserCreationForm):
     first_name = forms.CharField(label='Nombres', max_length=150)
     last_name = forms.CharField(label='Apellidos', max_length=150)
     email = forms.EmailField(label='Correo institucional')
+    ru_ci = forms.RegexField(
+        label='Carnet de Identidad',
+        regex=r'^\d+$',
+        error_messages={'invalid': 'El Carnet de Identidad solo puede contener números.'},
+        widget=forms.TextInput(attrs={
+            'inputmode': 'numeric',
+            'pattern': '[0-9]*',
+            'autocomplete': 'off',
+        }),
+    )
 
     class Meta:
         model = Usuario

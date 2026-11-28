@@ -10,7 +10,7 @@
   </div>
   <div class="head-actions">
     <!-- <p class="auth-footer"><a href="{% url 'registro' %}">Registrar</a></p> -->
-    <a class="btn btn-ghost" href="{% url 'registro' %}">Registrars</a>
+    <a class="btn btn-ghost" href="{% url 'registro' %}">Registrar</a>
     <a class="btn" href="{% url 'reservas' %}">Autorizar solicitudes</a>
     <a class="btn btn-ghost" href="{% url 'administrar_libros' %}">Agregar libro</a>
   </div>
@@ -68,22 +68,10 @@
     <div class="card-heading">
       <div>
         <p class="eyebrow">Inventario</p>
-        <h2>Libros por etiqueta</h2>
+        <h2>Resumen de inventario</h2>
       </div>
     </div>
-    <div class="bars">
-      {% for item in etiquetas %}
-        <div class="bar-row">
-          <div>
-            <span>{{ item.nombre }}</span>
-            <b>{{ item.total }}</b>
-          </div>
-          <i style="--bar: {% widthratio item.total total_titulos 100 %}%"></i>
-        </div>
-      {% empty %}
-        <div class="empty-inline">Agrega libros para ver la distribucion.</div>
-      {% endfor %}
-    </div>
+    <div class="empty-inline">Administra títulos, existencias y disponibilidad desde el catálogo.</div>
   </article>
 </section>
 

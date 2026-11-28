@@ -10,9 +10,6 @@
   </div>
   <div class="book-detail-copy">
     <a class="back-link" href="{% url 'catalogo' %}">&larr; Volver al catálogo</a>
-    <div class="tag-list detail-tags">
-      {% for etiqueta in libro.etiquetas.all %}<span>{{ etiqueta.nombre }}</span>{% empty %}<span>Sin etiquetas</span>{% endfor %}
-    </div>
     <h1>{{ libro.titulo }}</h1>
     <span>Autor: </span>
     <p class="book-author">{{ libro.autor }}</p>

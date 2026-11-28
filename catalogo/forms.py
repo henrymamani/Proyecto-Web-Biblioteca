@@ -1,13 +1,13 @@
 from django import forms
 
-from .models import Etiqueta, Libro, Resena
+from .models import Libro, Resena
 
 
 class LibroForm(forms.ModelForm):
     class Meta:
         model = Libro
         fields = (
-            'titulo', 'autor', 'isbn', 'etiquetas', 'editorial',
+            'titulo', 'autor', 'isbn', 'editorial',
             'anio_publicacion', 'ubicacion', 'stock', 'descripcion', 'imagen_url',
         )
         labels = {
@@ -15,23 +15,11 @@ class LibroForm(forms.ModelForm):
             'anio_publicacion': 'Año de publicacion',
             'imagen_url': 'Imagen de portada (URL)',
             'stock': 'Ejemplares disponibles',
-            'etiquetas': 'Etiquetas',
         }
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3}),
             'anio_publicacion': forms.NumberInput(attrs={'min': 1900, 'max': 2100}),
             'stock': forms.NumberInput(attrs={'min': 0}),
-            'etiquetas': forms.CheckboxSelectMultiple(),
-        }
-
-
-class EtiquetaForm(forms.ModelForm):
-    class Meta:
-        model = Etiqueta
-        fields = ('nombre',)
-        labels = {'nombre': 'Nueva etiqueta'}
-        widgets = {
-            'nombre': forms.TextInput(attrs={'placeholder': 'Ej. Bases de datos'}),
         }
 
 

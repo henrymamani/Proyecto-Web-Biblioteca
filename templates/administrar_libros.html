@@ -55,7 +55,6 @@
         <thead>
           <tr>
             <th>Titulo</th>
-            <th>Etiquetas</th>
             <th>Stock</th>
             <th></th>
           </tr>
@@ -68,11 +67,6 @@
                 <small>{{ libro.autor }}</small>
               </td>
               <td>
-                <div class="tag-list compact-tags">
-                  {% for etiqueta in libro.etiquetas.all %}<span>{{ etiqueta.nombre }}</span>{% empty %}<span>Sin etiqueta</span>{% endfor %}
-                </div>
-              </td>
-              <td>
                 <span class="availability {% if libro.disponible %}available{% else %}unavailable{% endif %}">
                   {{ libro.stock }} ej.
                 </span>
@@ -81,7 +75,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="4" class="empty-table">Aun no hay libros en el catalogo.</td>
+              <td colspan="3" class="empty-table">Aun no hay libros en el catalogo.</td>
             </tr>
           {% endfor %}
         </tbody>

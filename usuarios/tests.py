@@ -6,12 +6,52 @@ from unittest.mock import Mock, patch
 from .models import Usuario
 
 
+class AccesoConLimiteIntentosTests(TestCase):
+    def setUp(self):
+        self.usuario = Usuario.objects.create_user(
+            username='usuario_prueba',
+            password='Clave-segura-123',
+            ru_ci='12345678',
+            tipo_usuario='estudiante',
+        )
+
+    def test_tercer_intento_fallido_vuelve_al_inicio(self):
+        for _ in range(2):
+            respuesta = self.client.post(reverse('login'), {
+                'username': self.usuario.username,
+                'password': 'incorrecta',
+            })
+            self.assertEqual(respuesta.status_code, 200)
+
+        respuesta = self.client.post(reverse('login'), {
+            'username': self.usuario.username,
+            'password': 'incorrecta',
+        }, follow=True)
+
+        self.assertRedirects(respuesta, reverse('inicio'))
+        self.assertContains(respuesta, 'máximo de 3 intentos fallidos')
+        self.assertNotIn('intentos_inicio_sesion', self.client.session)
+
+    def test_acceso_correcto_reinicia_los_intentos(self):
+        self.client.post(reverse('login'), {
+            'username': self.usuario.username,
+            'password': 'incorrecta',
+        })
+        respuesta = self.client.post(reverse('login'), {
+            'username': self.usuario.username,
+            'password': 'Clave-segura-123',
+        })
+
+        self.assertRedirects(respuesta, reverse('panel'))
+        self.assertNotIn('intentos_inicio_sesion', self.client.session)
+
+
 class RegistroDesdeAdministracionTests(TestCase):
     def setUp(self):
         self.administrador = Usuario.objects.create_user(
             username='admin',
             password='clave-segura',
-            ru_ci='ADM-REGISTRO-001',
+            ru_ci='10000001',
             tipo_usuario='administrador',
         )
 
@@ -21,7 +61,7 @@ class RegistroDesdeAdministracionTests(TestCase):
         respuesta = self.client.post(reverse('registro'), {
             'first_name': 'Ana',
             'last_name': 'Pérez',
-            'ru_ci': 'EST-REGISTRO-001',
+            'ru_ci': '10000002',
             'email': 'ana@example.com',
             'username': 'ana',
             'password1': 'Clave-segura-123',
@@ -31,6 +71,21 @@ class RegistroDesdeAdministracionTests(TestCase):
         self.assertRedirects(respuesta, reverse('panel'))
         self.assertTrue(Usuario.objects.filter(username='ana', tipo_usuario='estudiante').exists())
         self.assertEqual(self.client.session['_auth_user_id'], str(self.administrador.id))
+
+    def test_registro_rechaza_ci_con_letras(self):
+        respuesta = self.client.post(reverse('registro'), {
+            'first_name': 'Ana',
+            'last_name': 'Pérez',
+            'ru_ci': 'ABC-123',
+            'email': 'ana@example.com',
+            'username': 'ana',
+            'password1': 'Clave-segura-123',
+            'password2': 'Clave-segura-123',
+        })
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'solo puede contener números')
+        self.assertFalse(Usuario.objects.filter(username='ana').exists())
 
 
 @override_settings(

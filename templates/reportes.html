@@ -6,7 +6,7 @@
   <div>
     <p class="eyebrow">Reportes</p>
     <h1>Análisis de biblioteca</h1>
-    <p>Consulta datos operativos, tendencias, etiquetas, calificaciones y exporta un reporte estructurado.</p>
+    <p>Consulta datos operativos, tendencias, calificaciones y exporta un reporte estructurado.</p>
   </div>
   <div class="head-actions"><a class="btn" href="{% url 'exportar_reporte_prestamos' %}?fecha_inicio={{ fecha_inicio }}&fecha_fin={{ fecha_fin }}">Exportar CSV</a></div>
 </section>
@@ -67,15 +67,6 @@
       {% for item in perfiles %}
         <div class="chart-list-row"><span>{{ item.usuario__tipo_usuario|title }}</span><div class="chart-track"><i class="chart-blue" style="--bar: {{ item.barra }}%"></i></div><strong>{{ item.total }}</strong></div>
       {% empty %}<div class="empty-inline">Sin datos para el rango seleccionado.</div>{% endfor %}
-    </div>
-  </article>
-
-  <article class="panel-card chart-card">
-    <div class="card-heading"><div><p class="eyebrow">Clasificación</p><h2>Libros por etiqueta</h2></div></div>
-    <div class="chart-list">
-      {% for etiqueta in etiquetas_populares %}
-        <div class="chart-list-row"><span>{{ etiqueta.nombre }}</span><div class="chart-track"><i class="chart-wine" style="--bar: {{ etiqueta.barra }}%"></i></div><strong>{{ etiqueta.total }}</strong></div>
-      {% empty %}<div class="empty-inline">No hay etiquetas asociadas a libros.</div>{% endfor %}
     </div>
   </article>
 

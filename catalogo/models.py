@@ -4,21 +4,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
-class Etiqueta(models.Model):
-    nombre = models.CharField(max_length=60, unique=True)
-    creada_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['nombre']
-
-    def __str__(self):
-        return self.nombre
-
 class Libro(models.Model):
     titulo = models.CharField(max_length=200)
     autor = models.CharField(max_length=150)
     isbn = models.CharField(max_length=20, unique=True, null=True, blank=True)
-    etiquetas = models.ManyToManyField(Etiqueta, blank=True, related_name='libros')
     editorial = models.CharField(max_length=120, blank=True)
     anio_publicacion = models.PositiveIntegerField(null=True, blank=True)
     ubicacion = models.CharField(max_length=80, blank=True)

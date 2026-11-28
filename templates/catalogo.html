@@ -6,8 +6,8 @@
 <section class="page-head catalog-head">
   <div>
     <p class="eyebrow">Colección</p>
-    <h1>Catálogo por etiquetas</h1>
-    <p>Encuentra material por título, autor, ISBN, editorial, descripción o las etiquetas seleccionadas.</p>
+    <h1>Catálogo de la biblioteca</h1>
+    <p>Encuentra material por título, autor, ISBN, editorial o descripción.</p>
   </div>
 </section>
 
@@ -26,24 +26,10 @@
     </select>
   </div>
   <button class="btn" type="submit">Buscar</button>
-  {% if consulta or etiquetas_activas or orden != 'titulo' %}
+  {% if consulta or orden != 'titulo' %}
     <a class="btn btn-ghost" href="{% url 'catalogo' %}">Limpiar</a>
   {% endif %}
 
-  <fieldset class="tag-filter-set">
-    <legend>Filtrar por etiquetas</legend>
-    <div class="tag-filter-options">
-      {% for etiqueta in etiquetas %}
-        <label class="tag-option">
-          <input type="checkbox" name="etiquetas" value="{{ etiqueta.id }}" {% if etiqueta.id in etiquetas_activas %}checked{% endif %}>
-          <span>{{ etiqueta.nombre }}</span>
-          <small>{{ etiqueta.total }}</small>
-        </label>
-      {% empty %}
-        <p class="empty-inline">El administrador aún no registró etiquetas.</p>
-      {% endfor %}
-    </div>
-  </fieldset>
 </form>
 
 <div class="catalog-count">{{ libros|length }} resultado(s) encontrados</div>
@@ -59,9 +45,6 @@
           <i></i>
         </div>
         <div class="book-info">
-          <div class="tag-list compact-tags">
-            {% for etiqueta in libro.etiquetas.all|slice:':3' %}<span>{{ etiqueta.nombre }}</span>{% empty %}<span>Sin etiqueta</span>{% endfor %}
-          </div>
           <h3>{{ libro.titulo }}</h3>
           <small>{{ libro.autor }}</small>
           <div class="book-details">
@@ -86,7 +69,7 @@
   {% empty %}
     <div class="empty-state full-width">
       <strong>No encontramos libros con esos datos.</strong>
-      <p>Prueba otra búsqueda, selecciona menos etiquetas o limpia los filtros.</p>
+      <p>Prueba otra búsqueda o limpia los filtros.</p>
     </div>
   {% endfor %}
 </section>
