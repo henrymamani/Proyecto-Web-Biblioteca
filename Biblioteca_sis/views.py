@@ -1,9 +1,7 @@
-import csv
 import base64
 import hashlib
 import re
 import secrets
-from collections import Counter
 from datetime import datetime
 from decimal import Decimal
 from urllib.parse import urlencode
@@ -84,12 +82,6 @@ def es_administrador(usuario):
 
 
 administrador_requerido = user_passes_test(es_administrador)
-
-
-NOMBRES_MESES = (
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-)
 
 
 def _filtrar_libros_por_consulta(libros, consulta):
@@ -589,174 +581,31 @@ def notificaciones(request):
 
 @administrador_requerido
 def reportes(request):
-    actualizar_sistema()
     fecha_inicio, fecha_fin, error_fechas = _rango_fechas(request)
-    prestamos = Prestamo.objects.select_related('usuario', 'libro').order_by('-fecha_prestamo')
-    if fecha_inicio:
-        prestamos = prestamos.filter(fecha_prestamo__gte=fecha_inicio)
-    if fecha_fin:
-        prestamos = prestamos.filter(fecha_prestamo__lte=fecha_fin)
-
-    total_prestamos = prestamos.count()
-    total_devueltos = prestamos.filter(estado='devuelto').count()
-    total_activos = prestamos.filter(estado='activo').count()
-    total_vencidos = prestamos.filter(estado='vencido').count()
-    libros_populares = list(
-        prestamos.values('libro__titulo', 'libro__autor')
-        .annotate(total=Count('id'))
-        .order_by('-total', 'libro__titulo')[:8]
-    )
-    max_prestamos_libro = max((libro['total'] for libro in libros_populares), default=1)
-    for libro in libros_populares:
-        libro['barra'] = round(libro['total'] / max_prestamos_libro * 100)
-
-    perfiles = list(
-        prestamos.values('usuario__tipo_usuario')
-        .annotate(total=Count('id'))
-        .order_by('-total')
-    )
-    max_prestamos_perfil = max((perfil['total'] for perfil in perfiles), default=1)
-    for perfil in perfiles:
-        perfil['barra'] = round(perfil['total'] / max_prestamos_perfil * 100)
-
-    estados_prestamo = [
-        {'nombre': 'Activos', 'total': total_activos, 'clase': 'chart-blue'},
-        {'nombre': 'Devueltos', 'total': total_devueltos, 'clase': 'chart-green'},
-        {'nombre': 'Vencidos', 'total': total_vencidos, 'clase': 'chart-red'},
-    ]
-    max_estado = max((estado['total'] for estado in estados_prestamo), default=1)
-    for estado in estados_prestamo:
-        estado['barra'] = round(estado['total'] / max_estado * 100) if max_estado else 0
-
-    conteo_mensual = Counter(
-        (prestamo.fecha_prestamo.year, prestamo.fecha_prestamo.month)
-        for prestamo in prestamos
-    )
-    prestamos_por_mes = [
-        {
-            'etiqueta': f'{NOMBRES_MESES[mes - 1]} {str(anio)[-2:]}',
-            'total': total,
-        }
-        for (anio, mes), total in sorted(conteo_mensual.items())[-8:]
-    ]
-    max_mensual = max((item['total'] for item in prestamos_por_mes), default=1)
-    for item in prestamos_por_mes:
-        item['barra'] = round(item['total'] / max_mensual * 100)
-
-    resumen_resenas = Resena.objects.aggregate(
-        promedio=Avg('calificacion'),
-        total=Count('id'),
-    )
-    calificaciones = list(
-        Resena.objects.values('calificacion').annotate(total=Count('id')).order_by('calificacion')
-    )
-    calificaciones_por_valor = {item['calificacion']: item['total'] for item in calificaciones}
-    distribucion_calificaciones = [
-        {'valor': valor, 'total': calificaciones_por_valor.get(valor, 0)}
-        for valor in range(5, 0, -1)
-    ]
-    max_calificaciones = max((item['total'] for item in distribucion_calificaciones), default=1)
-    for item in distribucion_calificaciones:
-        item['barra'] = round(item['total'] / max_calificaciones * 100) if max_calificaciones else 0
-
-    multas_usuarios = list(
-        Multa.objects.filter(pagada=False)
-        .values(
-            'prestamo__usuario__first_name',
-            'prestamo__usuario__last_name',
-            'prestamo__usuario__username',
-            'prestamo__usuario__email',
-            # 'prestamo__usuario__ru_ci',  # Habilitar si se requiere mostrar CI/RU en multas.
-            'prestamo__usuario__tipo_usuario',
-        )
-        .annotate(multa_actual=Sum('monto'), prestamos_con_multa=Count('id'))
-        .order_by('-multa_actual')
-    )
-    total_multas_actuales = sum((item['multa_actual'] for item in multas_usuarios), Decimal('0.00'))
-    for item in multas_usuarios:
-        item['nombre'] = ' '.join(filter(None, [item['prestamo__usuario__first_name'], item['prestamo__usuario__last_name']])) or item['prestamo__usuario__username']
-
-    vista = request.GET.get('vista', 'estadisticas')
-    if vista not in {'estadisticas', 'prestamos', 'libros', 'multas'}:
-        vista = 'estadisticas'
-
     return render(request, 'reportes.html', {
-        'vista': vista,
-        'fecha_inicio': fecha_inicio.isoformat() if fecha_inicio else '',
-        'fecha_fin': fecha_fin.isoformat() if fecha_fin else '',
+        'fecha_inicio': fecha_inicio.isoformat() if fecha_inicio else request.GET.get('fecha_inicio', ''),
+        'fecha_fin': fecha_fin.isoformat() if fecha_fin else request.GET.get('fecha_fin', ''),
         'error_fechas': error_fechas,
-        'total_prestamos': total_prestamos,
-        'total_devueltos': total_devueltos,
-        'total_activos': total_activos,
-        'total_vencidos': total_vencidos,
-        'estados_prestamo': estados_prestamo,
-        'prestamos_por_mes': prestamos_por_mes,
-        'libros_populares': libros_populares,
-        'perfiles': perfiles,
-        'promedio_calificacion': resumen_resenas['promedio'],
-        'total_resenas': resumen_resenas['total'],
-        'distribucion_calificaciones': distribucion_calificaciones,
-        'multas_usuarios': multas_usuarios,
-        'total_multas_actuales': total_multas_actuales,
-        'prestamos_detalle': prestamos[:100],
     })
 
 
 @administrador_requerido
-def exportar_reporte_prestamos(request):
-    actualizar_sistema()
-    fecha_inicio, fecha_fin, _ = _rango_fechas(request)
-    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
-    sufijo = f'_{fecha_inicio:%Y%m%d}' if fecha_inicio else ''
-    sufijo += f'_{fecha_fin:%Y%m%d}' if fecha_fin else ''
-    respuesta['Content-Disposition'] = f'attachment; filename="reporte_biblioteca{sufijo}.csv"'
-    respuesta.write('\ufeff')
-    escritor = csv.writer(respuesta, delimiter=';', lineterminator='\n')
-    escritor.writerow(['REPORTE DE PRÉSTAMOS | BIBLIOTECA SIS-INF'])
-    escritor.writerow(['Periodo desde', fecha_inicio.strftime('%d/%m/%Y') if fecha_inicio else 'Inicio de registros'])
-    escritor.writerow(['Periodo hasta', fecha_fin.strftime('%d/%m/%Y') if fecha_fin else 'Hoy'])
-    escritor.writerow([])
-    prestamos = Prestamo.objects.select_related('usuario', 'libro', 'multa').order_by('-fecha_prestamo')
-    if fecha_inicio:
-        prestamos = prestamos.filter(fecha_prestamo__gte=fecha_inicio)
-    if fecha_fin:
-        prestamos = prestamos.filter(fecha_prestamo__lte=fecha_fin)
+def exportar_reporte_excel(request):
+    fecha_inicio, fecha_fin, error_fechas = _rango_fechas(request)
+    if error_fechas:
+        return render(request, 'reportes.html', {
+            'fecha_inicio': request.GET.get('fecha_inicio', ''),
+            'fecha_fin': request.GET.get('fecha_fin', ''),
+            'error_fechas': error_fechas,
+        }, status=400)
 
-    total_prestamos = prestamos.count()
-    escritor.writerow(['RESUMEN OPERATIVO'])
-    escritor.writerow(['Indicador', 'Cantidad'])
-    escritor.writerow(['Préstamos registrados', total_prestamos])
-    escritor.writerow(['Activos', prestamos.filter(estado='activo').count()])
-    escritor.writerow(['Devueltos', prestamos.filter(estado='devuelto').count()])
-    escritor.writerow(['Vencidos', prestamos.filter(estado='vencido').count()])
-    escritor.writerow([])
-    escritor.writerow(['DETALLE DE PRESTAMOS'])
-    escritor.writerow([
-        'Usuario', 'Correo', 'Perfil', 'Código/ISBN', 'Libro', 'Autor',
-        'Fecha préstamo', 'Fecha límite', 'Fecha devolución', 'Estado', 'Multa pendiente (Bs.)',
-    ])
-    for prestamo in prestamos:
-        multa = getattr(prestamo, 'multa', None)
-        escritor.writerow([
-            prestamo.usuario.get_full_name() or prestamo.usuario.username,
-            prestamo.usuario.email or 'Sin correo',
-            # prestamo.usuario.ru_ci,  # Habilitar si se requiere exportar CI/RU.
-            prestamo.usuario.get_tipo_usuario_display(),
-            prestamo.libro.isbn or 'Sin código',
-            prestamo.libro.titulo,
-            prestamo.libro.autor,
-            prestamo.fecha_prestamo.strftime('%d/%m/%Y'),
-            prestamo.fecha_limite.strftime('%d/%m/%Y'),
-            prestamo.fecha_devolucion.strftime('%d/%m/%Y') if prestamo.fecha_devolucion else 'Pendiente',
-            prestamo.get_estado_display(),
-            f'{multa.monto:.2f}' if multa and not multa.pagada else '0.00',
-        ])
-    escritor.writerow([])
-    escritor.writerow(['LIBROS MÁS SOLICITADOS'])
-    escritor.writerow(['Libro', 'Autor', 'Préstamos'])
-    populares = prestamos.values('libro__titulo', 'libro__autor').annotate(total=Count('id')).order_by('-total', 'libro__titulo')[:10]
-    for item in populares:
-        escritor.writerow([item['libro__titulo'], item['libro__autor'], item['total']])
+    actualizar_sistema()
+    from .reportes_excel import XLSX_MIME_TYPE, crear_reporte_excel
+
+    archivo, nombre_archivo = crear_reporte_excel(fecha_inicio, fecha_fin)
+    respuesta = HttpResponse(archivo.getvalue(), content_type=XLSX_MIME_TYPE)
+    respuesta['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    respuesta['Cache-Control'] = 'private, no-store'
     return respuesta
 
 

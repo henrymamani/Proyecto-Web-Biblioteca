@@ -51,5 +51,5 @@ urlpatterns = [
     path('reservas/<int:reserva_id>/<str:accion>/', views.actualizar_reserva, name='actualizar_reserva'),
     path('notificaciones/', views.notificaciones, name='notificaciones'),
     path('reportes/', views.reportes, name='reportes'),
-    path('reportes/prestamos.csv', views.exportar_reporte_prestamos, name='exportar_reporte_prestamos'),
+    path('reportes/excel.xlsx', views.exportar_reporte_excel, name='exportar_reporte_excel'),
 ]
