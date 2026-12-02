@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -8,8 +10,8 @@ from Biblioteca_sis.views import actualizar_reserva, crear_reserva
 from catalogo.models import Libro
 from usuarios.models import Usuario
 
-from .models import Prestamo, Reserva
-from .services import ReglaPrestamoError, registrar_devolucion
+from .models import Notificacion, Prestamo, Reserva
+from .services import ReglaPrestamoError, _enviar_correo_notificacion, registrar_devolucion
 
 
 class FlujoAutorizacionReservasTests(TestCase):
@@ -100,5 +102,33 @@ class FlujoAutorizacionReservasTests(TestCase):
 
         self.libro.refresh_from_db()
         self.assertEqual(self.libro.stock, 2)
+
+    @patch('prestamos.services.send_mail')
+    def test_correo_se_envia_solo_a_cuenta_vinculada_con_google(self, enviar_correo):
+        self.estudiante.email = 'estudiante@sistemas.edu.bo'
+        self.estudiante.google_sub = 'google-user-123'
+        self.estudiante.save(update_fields=['email', 'google_sub'])
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante,
+            tipo='reserva',
+            mensaje='Hay un libro disponible para ti.',
+        )
+
+        _enviar_correo_notificacion(aviso.id)
+
+        enviar_correo.assert_called_once()
+        self.assertEqual(enviar_correo.call_args.kwargs['recipient_list'], [self.estudiante.email])
+
+    @patch('prestamos.services.send_mail')
+    def test_correo_no_se_envia_sin_cuenta_google_vinculada(self, enviar_correo):
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante,
+            tipo='reserva',
+            mensaje='Hay un libro disponible para ti.',
+        )
+
+        _enviar_correo_notificacion(aviso.id)
+
+        enviar_correo.assert_not_called()
 
 # Create your tests here.

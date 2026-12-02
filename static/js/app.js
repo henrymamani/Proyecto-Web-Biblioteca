@@ -1,17 +1,19 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const toggle = document.querySelector('[data-menu-toggle]');
+  const toggles = Array.from(document.querySelectorAll('[data-menu-toggle]'));
   const sidebar = document.querySelector('#sidebar');
   const mobileMenu = window.matchMedia('(max-width: 820px)');
 
-  if (toggle && sidebar) {
+  if (toggles.length && sidebar) {
     const actualizarBoton = (menuVisible) => {
-      toggle.setAttribute('aria-expanded', String(menuVisible));
-      toggle.setAttribute('aria-label', menuVisible ? 'Ocultar menú' : 'Mostrar menú');
-      toggle.textContent = menuVisible ? 'Ocultar' : 'Menú';
+      toggles.forEach((toggle) => {
+        toggle.setAttribute('aria-expanded', String(menuVisible));
+        toggle.setAttribute('aria-label', menuVisible ? 'Contraer menú' : 'Expandir menú');
+        toggle.setAttribute('title', menuVisible ? 'Contraer menú' : 'Expandir menú');
+      });
     };
 
     actualizarBoton(!mobileMenu.matches);
-    toggle.addEventListener('click', () => {
+    toggles.forEach((toggle) => toggle.addEventListener('click', () => {
       if (mobileMenu.matches) {
         const abierto = sidebar.classList.toggle('is-open');
         actualizarBoton(abierto);
@@ -20,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const oculto = document.body.classList.toggle('menu-collapsed');
       actualizarBoton(!oculto);
-    });
+    }));
   }
 
   document.querySelectorAll('[data-home-slideshow]').forEach((slideshow) => {

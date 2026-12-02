@@ -153,7 +153,7 @@ h1 em, .auth-aside em { color: var(--accent); font-family: var(--serif); font-we
 
 /* Application shell */
 .app-shell { display: flex; min-height: 100vh; }
-.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; flex-direction: column; width: 240px; padding: 28px 17px 17px; color: #dce5e7; background: var(--sidebar); transition: transform .25s; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; flex-direction: column; width: 240px; padding: 28px 17px 17px; color: #dce5e7; background: var(--sidebar); transition: width .25s, transform .25s; }
 .brand-side { margin: 0 10px 40px; color: var(--surface); }
 .brand-side small { color: #9fb1b6; }
 .brand-side .brand-mark { color: var(--sidebar); background: #b7cbd0; }
@@ -176,11 +176,17 @@ h1 em, .auth-aside em { color: var(--accent); font-family: var(--serif); font-we
 .crumb { color: var(--ink-soft); font-size: 11px; font-weight: 700; }
 .notification-link { color: var(--accent-dark); font-size: 11px; font-weight: 800; }
 .notification-link::before { display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--sand); content: ""; }
-.sidebar-toggle { position: fixed; top: 24px; left: 163px; z-index: 30; display: grid; width: 64px; height: 32px; padding: 0; place-items: center; border: 1px solid #8db4ef; border-radius: 4px; color: var(--surface); background: #315d9d; font-size: 9px; font-weight: 800; letter-spacing: .04em; line-height: 1; text-transform: uppercase; box-shadow: 0 3px 10px rgba(0,0,0,.22); transition: left .25s, background .2s; }
-.sidebar-toggle:hover { background: #4674b8; }
-.menu-collapsed .sidebar { transform: translateX(-101%); }
-.menu-collapsed .app-main { width: 100%; margin-left: 0; }
-.menu-collapsed .sidebar-toggle { left: 10px; }
+.menu-button { display: none; border: 0; color: var(--accent-dark); background: transparent; font-size: 11px; font-weight: 800; }
+.sidebar-toggle { position: absolute; top: 18px; right: 16px; z-index: 2; display: grid; width: 34px; height: 34px; padding: 8px; place-content: center; gap: 4px; border: 1px solid rgba(190,211,251,.35); border-radius: 6px; color: var(--surface); background: rgba(49,93,157,.42); transition: background .2s, border-color .2s, transform .25s; }
+.sidebar-toggle span { display: block; width: 16px; height: 2px; border-radius: 2px; background: currentColor; transition: transform .2s, opacity .2s; }
+.sidebar-toggle:hover, .sidebar-toggle:focus-visible { border-color: #b7d0ff; background: #315d9d; outline: none; }
+.menu-collapsed .sidebar { width: 58px; padding-right: 12px; padding-left: 12px; }
+.menu-collapsed .sidebar > :not(.sidebar-toggle) { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.menu-collapsed .sidebar-toggle { right: 12px; }
+.menu-collapsed .sidebar-toggle span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.menu-collapsed .sidebar-toggle span:nth-child(2) { opacity: 0; }
+.menu-collapsed .sidebar-toggle span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.menu-collapsed .app-main { width: calc(100% - 58px); margin-left: 58px; }
 .app-main > section, .app-main > form, .app-main > .dashboard-grid, .app-main > .management-layout, .app-main > .metrics-grid, .app-main > .reports-grid, .app-main > .notification-page, .app-main > .fine-section { max-width: 1370px; margin-right: auto; margin-left: auto; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 25px; padding: 50px 48px 30px; }
 .page-head h1 { margin-bottom: 8px; font-size: clamp(2rem, 3.1vw, 3rem); }
@@ -481,8 +487,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .sidebar.is-open { transform: translateX(0); }
   .app-main { width: 100%; margin-left: 0; }
   .topbar { height: 57px; padding: 0 20px; }
-  .sidebar-toggle { left: 10px; }
-  .sidebar.is-open + .sidebar-toggle { left: 163px; }
+  .sidebar-toggle { top: 13px; right: 13px; }
+  .menu-button { display: block; }
   .crumb { display: none; }
   .page-head { align-items: flex-start; flex-direction: column; padding: 35px 20px 24px; }
   .metrics-grid, .dashboard-grid, .quick-actions, .catalog-filter, .app-main .books-grid, .management-layout, .notification-page, .reports-grid { padding-right: 20px; padding-left: 20px; }
