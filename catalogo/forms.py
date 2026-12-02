@@ -4,6 +4,13 @@ from .models import Libro, Resena
 
 
 class LibroForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.fields['stock'].max_value = 20
+            self.fields['stock'].help_text = 'Solo puedes agregar hasta 20 libros.'
+            self.fields['stock'].widget.attrs['max'] = 20
+
     class Meta:
         model = Libro
         fields = (
