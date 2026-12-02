@@ -3,6 +3,7 @@ certifi==2026.11.20
 charset-normalizer==3.5.3
 Django==4.2.30
 et_xmlfile==2.0.0
+gunicorn==23.0.0
 idna==3.20
 mysqlclient==2.2.8
 openpyxl==3.1.5
