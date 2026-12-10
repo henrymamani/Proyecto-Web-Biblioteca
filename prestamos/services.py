@@ -2,6 +2,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.conf import settings
+from django.core.mail import send_mail
 from django.utils import timezone
 
 from catalogo.models import Libro
@@ -16,6 +18,41 @@ DIAS_AVISO = 2
 
 class ReglaPrestamoError(Exception):
     pass
+
+
+def _enviar_correo_notificacion(notificacion_id):
+    """Envía por correo únicamente los avisos de cuentas vinculadas con Google."""
+    aviso = Notificacion.objects.select_related('usuario').filter(pk=notificacion_id).first()
+    if not aviso:
+        return
+    usuario = aviso.usuario
+    if not usuario.google_sub or not usuario.email:
+        return
+
+    send_mail(
+        subject=f'Biblioteca SIS-INF: {aviso.get_tipo_display()}',
+        message=(
+            f'Hola {usuario.get_full_name() or usuario.username},\n\n'
+            f'{aviso.mensaje}\n\n'
+            'Puedes revisar tus avisos e historial desde la Biblioteca SIS-INF.'
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[usuario.email],
+        fail_silently=True,
+    )
+
+
+def crear_notificacion(*, usuario, tipo, mensaje, prestamo=None):
+    """Crea un aviso y programa su correo después de confirmar la transacción."""
+    aviso, creada = Notificacion.objects.get_or_create(
+        usuario=usuario,
+        prestamo=prestamo,
+        tipo=tipo,
+        defaults={'mensaje': mensaje},
+    )
+    if creada:
+        transaction.on_commit(lambda: _enviar_correo_notificacion(aviso.pk))
+    return aviso, creada
 
 
 def prestamos_abiertos(usuario):
@@ -89,7 +126,7 @@ def registrar_devolucion(prestamo):
             tipo='reserva',
             mensaje=mensaje_reserva,
         ).exists():
-            Notificacion.objects.create(
+            crear_notificacion(
                 usuario=primera_reserva.usuario,
                 tipo='reserva',
                 mensaje=mensaje_reserva,
@@ -100,13 +137,11 @@ def registrar_devolucion(prestamo):
             prestamo=prestamo,
             defaults={'monto': VALOR_MULTA_DIARIA * retraso},
         )
-        Notificacion.objects.get_or_create(
+        crear_notificacion(
             usuario=prestamo.usuario,
             prestamo=prestamo,
             tipo='multa',
-            defaults={
-                'mensaje': f'Tienes una multa pendiente de Bs. {multa.monto} por devolucion tardia.'
-            },
+            mensaje=f'Tienes una multa pendiente de Bs. {multa.monto} por devolucion tardia.',
         )
     return retraso
 
@@ -125,13 +160,11 @@ def actualizar_sistema():
                 prestamo=prestamo,
                 defaults={'monto': VALOR_MULTA_DIARIA * retraso},
             )
-            Notificacion.objects.get_or_create(
+            crear_notificacion(
                 usuario=prestamo.usuario,
                 prestamo=prestamo,
                 tipo='multa',
-                defaults={
-                    'mensaje': f'El prestamo de {prestamo.libro.titulo} esta vencido. Multa actual: Bs. {VALOR_MULTA_DIARIA * retraso}.',
-                },
+                mensaje=f'El prestamo de {prestamo.libro.titulo} esta vencido. Multa actual: Bs. {VALOR_MULTA_DIARIA * retraso}.',
             )
         elif prestamo.fecha_limite <= hoy + timedelta(days=DIAS_AVISO):
             dias = (prestamo.fecha_limite - hoy).days
@@ -139,9 +172,9 @@ def actualizar_sistema():
                 f'El libro {prestamo.libro.titulo} vence hoy.' if dias == 0
                 else f'El libro {prestamo.libro.titulo} vence en {dias} dia(s).'
             )
-            Notificacion.objects.get_or_create(
+            crear_notificacion(
                 usuario=prestamo.usuario,
                 prestamo=prestamo,
                 tipo='vencimiento',
-                defaults={'mensaje': mensaje},
+                mensaje=mensaje,
             )
