@@ -17,40 +17,43 @@
         <a class="brand brand-side" href="{% url 'panel' %}">
            <span class="brand-mark"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRkdezHnwM4D0SADSwLVvKQoeWPED0an4TPw8CDep2LX3uabChiWdB57Qw&s=10" width="35" height="35"></span><small>biblioteca SIS-INF</small>
         </a>
+        <button class="sidebar-toggle" type="button" data-menu-toggle aria-controls="sidebar" aria-label="Contraer menú" aria-expanded="true" title="Contraer menú">
+          <span></span><span></span><span></span>
+        </button>
         <nav class="nav-list" aria-label="Menu principal">
           <a href="{% url 'panel' %}" class="nav-link {% if request.resolver_match.url_name == 'panel' %}active{% endif %}">
-            <span>01</span>Panel
+            Panel
           </a>
           <a href="{% url 'catalogo' %}" class="nav-link {% if request.resolver_match.url_name == 'catalogo' %}active{% endif %}">
-            <span>02</span>Catalogo
+            Catalogo
           </a>
           {% if user.is_staff or user.is_superuser or user.tipo_usuario == 'administrador' %}
             <p class="nav-label">Gestion</p>
             <a href="{% url 'administrar_libros' %}" class="nav-link {% if 'libro' in request.path %}active{% endif %}">
-              <span>03</span>Libros
+              Libros
             </a>
             <a href="{% url 'administrar_prestamos' %}" class="nav-link {% if 'gestion/prestamos' in request.path %}active{% endif %}">
-              <span>04</span>Préstamos
+              Préstamos
             </a>
             <a href="{% url 'multas' %}" class="nav-link {% if request.resolver_match.url_name == 'multas' %}active{% endif %}">
-              <span>05</span>Multas
+              Multas
             </a>
             <a href="{% url 'reservas' %}" class="nav-link {% if request.resolver_match.url_name == 'reservas' %}active{% endif %}">
-              <span>06</span>Reservas
+              Reservas
             </a>
             <a href="{% url 'reportes' %}" class="nav-link {% if request.resolver_match.url_name == 'reportes' %}active{% endif %}">
-              <span>07</span>Reportes
+              Reportes
             </a>
           {% else %}
             <p class="nav-label">Mi cuenta</p>
             <a href="{% url 'mis_prestamos' %}" class="nav-link {% if request.resolver_match.url_name == 'mis_prestamos' %}active{% endif %}">
-              <span>03</span>Mis prestamos
+              Mis prestamos
             </a>
             <a href="{% url 'multas' %}" class="nav-link {% if request.resolver_match.url_name == 'multas' %}active{% endif %}">
-              <span>04</span>Multas
+              Multas
             </a>
             <a href="{% url 'reservas' %}" class="nav-link {% if request.resolver_match.url_name == 'reservas' %}active{% endif %}">
-              <span>05</span>Mis reservas
+              Mis reservas
             </a>
           {% endif %}
         </nav>
@@ -65,7 +68,7 @@
       </aside>
       <main class="app-main">
         <header class="topbar">
-          <button class="menu-button" type="button" data-menu-toggle aria-label="Abrir menu">Menu</button>
+          <button class="menu-button" type="button" data-menu-toggle aria-label="Abrir menú" aria-expanded="false">Menú</button>
           <div class="crumb">Biblioteca / {% block section %}Panel{% endblock %}</div>
           <a href="{% url 'notificaciones' %}" class="notification-link" aria-label="Ver notificaciones">Avisos</a>
         </header>
@@ -74,7 +77,7 @@
       <a class="brand" href="{% url 'inicio' %}">
         <span class="brand-mark"><img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRkdezHnwM4D0SADSwLVvKQoeWPED0an4TPw8CDep2LX3uabChiWdB57Qw&s=10" width="35" height="35"></span><small>biblioteca SIS-INF</small>
       </a>
-      <a><img src="https://www.sisinf.fni.uto.edu.bo/wp-content/uploads/cropped-BOTON-PRINCIPAL.png" width="400" height:auto></a>
+      <a><img src="https://www.sisinf.fni.uto.edu.bo/wp-content/uploads/cropped-BOTON-PRINCIPAL.png" width="300" height:auto></a>
       <nav>
         <a href="{% url 'catalogo' %}">Catalogo</a>
         <a class="btn btn-small " href="{% url 'login' %}" > Ingresar     </a>
