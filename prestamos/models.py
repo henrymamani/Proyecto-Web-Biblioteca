@@ -42,6 +42,7 @@ class Multa(models.Model):
         return f"Multa {self.monto} - {'pagada' if self.pagada else 'pendiente'}"
 
 
+
 class Notificacion(models.Model):
     TIPO_CHOICES = [
         ('vencimiento', 'Vencimiento'),
